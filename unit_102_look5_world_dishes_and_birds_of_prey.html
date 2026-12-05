@@ -787,7 +787,7 @@
                             <span class="fc-pos-tag" id="fcPos">number</span>
                             <div class="fc-main-word" id="fcWord">one</div>
                             <div class="fc-ipa-text" id="fcIpa">/wʌn/</div>
-                            <button class="vocab-audio-btn" onclick="event.stopPropagation(); speakText(currentWord.w)" title="Nghe phát âm">🔊</button>
+                            <button class="vocab-audio-btn" onclick="event.stopPropagation(); speakVocab(currentCardIdx)" title="Nghe phát âm">🔊</button>
                             <span style="font-size:0.75rem; color:var(--text-muted); margin-top:10px;">Chạm để lật thẻ ➔</span>
                         </div>
                         <div class="fc-side fc-back">
@@ -795,7 +795,7 @@
                             <div class="fc-example-text" id="fcEx">"I have one apple in my bag."</div>
                             <div class="fc-example-viet" id="fcExVi">Tôi có một quả táo trong cặp.</div>
                             <div style="margin-top:10px;">
-                                <button class="btn-fc-nav" onclick="event.stopPropagation(); speakText(currentWord.ex)" title="Nghe đọc ví dụ">🔊 Nghe Ví Dụ</button>
+                                <button class="btn-fc-nav" onclick="event.stopPropagation(); speakExample(currentCardIdx)" title="Nghe đọc ví dụ">🔊 Nghe Ví Dụ</button>
                             </div>
                         </div>
                     </div>
@@ -804,7 +804,7 @@
                     <button class="btn-fc-nav" onclick="prevCard()">← Từ Trước</button>
                     <span id="fcCounter" style="font-weight:700; color:var(--primary); font-size:0.95rem; min-width:90px;">Từ 1 / 30</span>
                     <button class="btn-fc-nav" onclick="nextCard()">Từ Sau →</button>
-                    <button class="btn-fc-nav" onclick="speakText(currentWord.w)">🔊 Phát Âm</button>
+                    <button class="btn-fc-nav" onclick="speakVocab(currentCardIdx)">🔊 Phát Âm</button>
                     <button class="btn-fc-nav" onclick="randomCard()">🔀 Ngẫu Nhiên</button>
                 </div>
             </div>
@@ -835,7 +835,7 @@
         <section id="tab-reading" class="tab-content">
             <h2 class="section-heading">
                 <span>The Legendary Dabbawalas of Mumbai and World Lunch Traditions</span>
-                <button class="vocab-audio-btn" onclick="speakText(document.getElementById('readingPassage').innerText)" title="Nghe toàn bộ bài đọc">🔊</button>
+                <button class="vocab-audio-btn" onclick="speakText(document.getElementById('readingPassage').innerText, 'reading')" title="Nghe toàn bộ bài đọc">🔊</button>
             </h2>
             <div class="reading-dual-grid">
                 <div class="passage-card">
@@ -904,6 +904,7 @@
 
         // Tabs
         function switchTab(tabId) {
+            if (typeof AudioEngine !== 'undefined') AudioEngine.stop();
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             const targetContent = document.getElementById('tab-' + tabId);
@@ -913,15 +914,207 @@
             }
         }
 
-        // Web Speech Audio
-        function speakText(text) {
+        // Native AudioEngine (Ported from ielts-mastery-kit AudioEngine v4)
+        // Priority: 1. Native Edge Neural MP3 (audio/unitXX/*.mp3) -> 2. Local /api/tts -> 3. Best Native Web Speech Voice
+        const AudioEngine = (function () {
+            const IS_HTTP = /^https?:$/.test(location.protocol);
+            const UNIT_PAD = String(UNIT_INFO.unit_num).padStart(2, '0');
+            let el = null, ctx = null;
+            let mode = null, token = 0, rate = 1.0, endCb = null;
+            let preferredVoice = null;
+
+            function pickBestVoice() {
+                if (!('speechSynthesis' in window)) return null;
+                const voices = window.speechSynthesis.getVoices() || [];
+                if (!voices.length) return null;
+                const priorities = [
+                    v => /Sonia|Ryan|Libby|Thomas/i.test(v.name) && /en-GB/i.test(v.lang),
+                    v => /Google UK English/i.test(v.name),
+                    v => /Daniel|Serena|Kate|Arthur|Martha/i.test(v.name) && /en-GB/i.test(v.lang),
+                    v => /Google US English|Samantha|Alex|Ava|Allison/i.test(v.name),
+                    v => /en-GB/i.test(v.lang),
+                    v => /^en[-_]/i.test(v.lang)
+                ];
+                for (let fn of priorities) {
+                    const found = voices.find(fn);
+                    if (found) return found;
+                }
+                return null;
+            }
+
             if ('speechSynthesis' in window) {
+                preferredVoice = pickBestVoice();
+                window.speechSynthesis.onvoiceschanged = function () {
+                    preferredVoice = pickBestVoice();
+                };
+            }
+
+            function media() {
+                if (!el) {
+                    el = document.getElementById('master_audio_player');
+                    if (!el) {
+                        el = document.createElement('audio');
+                        el.id = 'master_audio_player';
+                        el.style.display = 'none';
+                        el.setAttribute('playsinline', '');
+                        el.setAttribute('webkit-playsinline', '');
+                        document.body.appendChild(el);
+                    }
+                }
+                return el;
+            }
+
+            function unlock() {
+                try {
+                    if (!ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) ctx = new AC();
+                    }
+                    if (ctx && ctx.state === 'suspended') {
+                        ctx.resume().catch(function () {});
+                    }
+                } catch (e) {}
+                try {
+                    const a = media();
+                    if (a && !a.src) {
+                        a.muted = true;
+                        const p = a.play();
+                        if (p && typeof p.then === 'function') {
+                            p.then(function () { a.pause(); a.muted = false; }).catch(function () { a.muted = false; });
+                        } else {
+                            a.pause();
+                            a.muted = false;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            function stop() {
+                token++;
+                mode = null;
+                if (el) {
+                    try { el.pause(); el.currentTime = 0; } catch (e) {}
+                }
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+            }
+
+            function finish(myToken) {
+                if (myToken !== token) return;
+                mode = null;
+                const cb = endCb;
+                endCb = null;
+                if (typeof cb === 'function') {
+                    try { cb(); } catch (e) { console.error(e); }
+                }
+            }
+
+            function fileUrl(key) {
+                return 'audio/unit' + UNIT_PAD + '/' + key + '.mp3';
+            }
+
+            function viaHtml(src, label, myToken, next) {
+                const a = media();
+                a.src = src;
+                a.playbackRate = rate;
+                a.onended = function () { finish(myToken); };
+                a.onerror = function () {
+                    if (myToken !== token) return;
+                    next();
+                };
+                const p = a.play();
+                if (p && typeof p.then === 'function') {
+                    p.then(function () {
+                        if (myToken === token) mode = label;
+                    }).catch(function () {
+                        if (myToken === token) next();
+                    });
+                } else {
+                    mode = label;
+                }
+            }
+
+            function viaTts(text, myToken) {
+                if (!('speechSynthesis' in window) || !text) {
+                    finish(myToken);
+                    return;
+                }
                 window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'en-US';
-                u.rate = 0.88;
+                const clean = String(text).replace(/…/g, '').replace(/\.\.\./g, '').trim();
+                const u = new SpeechSynthesisUtterance(clean);
+                if (!preferredVoice) preferredVoice = pickBestVoice();
+                if (preferredVoice) {
+                    u.voice = preferredVoice;
+                    u.lang = preferredVoice.lang;
+                } else {
+                    u.lang = 'en-GB';
+                }
+                u.rate = rate === 1.0 ? 0.92 : rate;
+                u.onend = function () { finish(myToken); };
+                u.onerror = function () { finish(myToken); };
+                mode = 'tts';
                 window.speechSynthesis.speak(u);
             }
+
+            function play(key, text, onEnd) {
+                stop();
+                const myToken = token;
+                endCb = onEnd;
+                unlock();
+
+                const stepTts = function () { viaTts(text, myToken); };
+                const stepServerTts = function () {
+                    if (!IS_HTTP || !key || !text) return stepTts();
+                    const apiSrc = '/api/tts?u=' + encodeURIComponent(UNIT_PAD) + '&k=' + encodeURIComponent(key) + '&t=' + encodeURIComponent(text);
+                    viaHtml(apiSrc, 'api-tts', myToken, stepTts);
+                };
+
+                if (IS_HTTP && key) {
+                    viaHtml(fileUrl(key), 'html-file', myToken, stepServerTts);
+                } else {
+                    stepTts();
+                }
+            }
+
+            function setRate(r) {
+                rate = r;
+                if (el) el.playbackRate = r;
+            }
+
+            return { unlock: unlock, play: play, stop: stop, setRate: setRate };
+        })();
+
+        ['touchstart', 'touchend', 'click', 'keydown'].forEach(function (ev) {
+            window.addEventListener(ev, function () { AudioEngine.unlock(); }, { once: true, passive: true });
+        });
+
+        function audioKey(prefix, idx) {
+            return prefix + '_' + String(idx).padStart(2, '0');
+        }
+
+        function speakText(text, key) {
+            AudioEngine.play(key || null, text, null);
+        }
+
+        function speakVocab(idx) {
+            const item = VOCAB_LIST[idx];
+            if (item) AudioEngine.play(audioKey('vocab', idx), item.w, null);
+        }
+
+        function speakExample(idx) {
+            const item = VOCAB_LIST[idx];
+            if (item) AudioEngine.play(audioKey('ex', idx), item.ex, null);
+        }
+
+        function speakSpeakingQ(idx) {
+            const item = SPEAKING_QS[idx];
+            if (item) AudioEngine.play(audioKey('speaking_q', idx), item.q.replace(/^Question\s*\d+\s*:\s*/i, ''), null);
+        }
+
+        function speakSpeakingS(idx) {
+            const item = SPEAKING_QS[idx];
+            if (item) AudioEngine.play(audioKey('speaking_s', idx), item.sample, null);
         }
 
         // Flashcards
@@ -968,7 +1161,7 @@
                         <span class="vocab-word">${item.w}</span>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">#${idx + 1}</span>
-                            <button class="vocab-audio-btn" onclick="speakText('${item.w}')" title="Nghe phát âm">🔊</button>
+                            <button class="vocab-audio-btn" onclick="speakVocab(${idx})" title="Nghe phát âm">🔊</button>
                         </div>
                     </div>
                     <div class="vocab-ipa">${item.ipa}</div>
@@ -1033,13 +1226,13 @@
                 <div style="background:var(--panel-bg); padding:18px; border-radius:14px; margin-bottom:16px; border:1px solid var(--border);">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                         <strong style="font-size:1.02rem; color:var(--primary); line-height:1.4;">${s.q}</strong>
-                        <button class="vocab-audio-btn" onclick="speakText('${s.q.replace(/'/g, "\\'")}')" title="Nghe câu hỏi">🔊</button>
+                        <button class="vocab-audio-btn" onclick="speakSpeakingQ(${idx})" title="Nghe câu hỏi">🔊</button>
                     </div>
                     <div style="margin-top:12px; padding:12px 14px; background:var(--surface-color); border-radius:10px; border:1px solid var(--border);">
                         <div style="font-weight:700; color:var(--success); font-size:0.92rem; margin-bottom:4px;">💡 Câu trả lời mẫu chuẩn CLC:</div>
                         <div style="font-size:0.95rem; color:var(--text-main); font-style:italic; line-height:1.5;">"${s.sample}"</div>
                         <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
-                            <button class="btn-fc-nav" style="padding:6px 14px; font-size:0.84rem;" onclick="speakText('${s.sample.replace(/'/g, "\\'")}')">🔊 Nghe Mẫu</button>
+                            <button class="btn-fc-nav" style="padding:6px 14px; font-size:0.84rem;" onclick="speakSpeakingS(${idx})">🔊 Nghe Mẫu</button>
                         </div>
                     </div>
                     <div style="font-size:0.84rem; color:var(--accent); margin-top:8px;">🎯 <b>Mẹo phỏng vấn:</b> ${s.tip}</div>
