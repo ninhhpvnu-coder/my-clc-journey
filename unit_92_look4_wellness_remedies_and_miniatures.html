@@ -740,6 +740,55 @@
                 margin-left: auto;
             }
         }
+
+        /* --- Quick Rules Box (Presentation Step) --- */
+        .quick-rules-box {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
+            box-shadow: var(--card-shadow);
+        }
+        .quick-rules-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .quick-rules-title {
+            font-weight: 700;
+            font-size: 0.98rem;
+            color: var(--primary);
+        }
+        .quick-rules-list {
+            margin: 0;
+            padding-left: 20px;
+            color: var(--text-main);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        .quick-rules-list li {
+            margin-bottom: 6px;
+        }
+        .quick-rules-link {
+            display: inline-block;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-decoration: none;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: var(--vocab-colloc-bg);
+            border: 1px solid var(--vocab-colloc-border);
+        }
+        .quick-rules-link:hover {
+            background: var(--accent);
+            color: #ffffff;
+        }
     </style>
 </head>
 <body data-theme="paper">
@@ -770,7 +819,7 @@
             <button class="tab-btn" onclick="switchTab('speaking')">6. Phỏng Vấn (Speaking)</button>
         </nav>
 
-        <!-- TAB 1: 30 VOCABULARY + FLASHCARDS -->
+        <!-- TAB 1: VOCABULARY + FLASHCARDS -->
         <section id="tab-vocab" class="tab-content active">
             <h2 class="section-heading">
                 <span>📖 30 Từ Vựng Trọng Tâm (Look Level 4)</span>
@@ -819,6 +868,7 @@
                 <span>⚡ Phonetics Lab: Ngữ Âm & Trọng Âm Cốt Lõi (5 câu)</span>
                 <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">Mỗi câu 1 điểm</span>
             </h2>
+            <div class="quick-rules-box"><div class="quick-rules-header"><span class="quick-rules-title">📌 Ghi Nhớ Nhanh Quy Tắc Ngữ Âm (Bám sát 5 câu bên dưới)</span></div><ul class="quick-rules-list"><li><span style='color:var(--accent); font-weight:700;'>[Câu 4, 5]</span> <b>Trọng âm từ 2–3 âm tiết:</b> Danh từ &amp; tính từ 2 âm tiết thường nhấn <b>âm 1</b>; động từ 2 âm tiết thường nhấn <b>âm 2</b>; chú ý hậu tố <code>-tion / -sion / -ic</code> nhấn ngay trước nó.</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 3]</span> <b>Phụ âm &amp; tổ hợp chữ cái:</b> Phân biệt cặp <code>th</code> vô thanh <code>/θ/</code> (<i>three, thanks</i>) với hữu thanh <code>/ð/</code> (<i>that, this</i>), và <code>sh /ʃ/</code> với <code>ch /tʃ/</code>.</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 1, 2]</span> <b>Nguyên âm ngắn – dài – đôi:</b> Đọc nhẩm theo phiên âm IPA trong thẻ từ ở Tab 1, chú ý cặp ngắn/dài và cách đọc cùng một chữ cái ở các từ khác nhau (ví dụ <code>i</code> đọc là <code>/ɪ/</code> hay <code>/aɪ/</code>).</li></ul></div>
             <div id="phoneticsQuestions"></div>
         </section>
 
@@ -828,6 +878,7 @@
                 <span>⚙️ Grammar Mastery: Ngữ Pháp & Bẫy Đề Thi (10 câu)</span>
                 <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">Mỗi câu 1 điểm</span>
             </h2>
+            <div class="quick-rules-box"><div class="quick-rules-header"><span class="quick-rules-title">🧠 Tóm Tắt Trọng Tâm Ngữ Pháp Unit Này</span><a class="quick-rules-link" href="grammar_practice.html">📝 Luyện thêm 10 Đề Ngữ Pháp Chuyên Sâu →</a></div><ul class="quick-rules-list"><li><span style='color:var(--accent); font-weight:700;'>[Câu 2, Câu 8, Viết lại câu 2]</span> <b>Danh từ số nhiều:</b> Thêm <code>-s/-es</code> với danh từ thường; ghi nhớ dạng bất quy tắc (<i>child → children, person → people, sheep → sheep</i>).</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 2]</span> <b>Động từ <i>to be</i> &amp; <i>There is / There are</i>:</b> Số ít dùng <code>is / There is</code>; số nhiều dùng <code>are / There are</code>; đi với <code>I</code> dùng <code>am</code>.</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 7]</span> <b>Hiện tại đơn vs Hiện tại tiếp diễn:</b> Thói quen/sự thật (<i>every day, always</i>) dùng <code>V(s/es)</code>; đang diễn ra lúc nói (<i>Look!, now</i>) dùng <code>am/is/are + V-ing</code>.</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 10]</span> <b>Giới từ (<i>in / on / at / under / near</i>):</b> <code>at</code> + giờ/địa điểm cụ thể; <code>on</code> + ngày/thứ/bề mặt; <code>in</code> + tháng/năm/mùa/nơi chốn bao quanh.</li><li><span style='color:var(--accent); font-weight:700;'>[Câu 8, Câu 9, Câu 10]</span> <b>Mẹo Tìm lỗi sai:</b> Rà soát lần lượt 3 điểm dễ sai nhất: Hòa hợp chủ–vị (số ít/nhiều), Dạng động từ sau khuyết thiếu/giới từ, và Danh từ số nhiều.</li></ul></div>
             <div id="grammarQuestions"></div>
         </section>
 
@@ -1266,14 +1317,18 @@ Yet, beyond bustling streets lies an enchanting creative realm: miniature modeli
         function checkTransform(tId) {
             const input = document.getElementById(`in_${tId}`);
             const exp = document.getElementById(`exp_${tId}`);
-            const val = input.value.trim().toLowerCase().replace(/[.,!?;:]+$/, '');
+            const val = input.value.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.,!?;:]+$/, '');
             const q = TRANSFORM_QS.find(item => item.id === tId);
 
+            const kwList = Array.isArray(q.keywords) ? q.keywords : [q.keywords];
             let matched = false;
-            for (let kw of q.keywords) {
-                if (val.includes(kw.toLowerCase())) {
-                    matched = true;
-                    break;
+            if (val.length > 0) {
+                for (let kw of kwList) {
+                    const normKw = String(kw).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.,!?;:]+$/, '');
+                    if (normKw && val.includes(normKw)) {
+                        matched = true;
+                        break;
+                    }
                 }
             }
 
